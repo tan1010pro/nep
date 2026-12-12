@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.expo/
+**/dist/
+backend/Expense.Api/App_Data/
+backend/Expense.Api/appsettings.Development.local.json
+work/
+.dev-credentials.json
+.idea/
+*.DotSettings.user
