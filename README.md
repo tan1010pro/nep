@@ -21,6 +21,8 @@ SDK .NET 10.0.403 đã được cài riêng tại `work/tooling/dotnet/`. Từ `
 
 API: http://127.0.0.1:5088/api/health. Lần chạy đầu tạo cấu hình JWT local và áp migration vào `backend/Expense.Api/App_Data/expense.db`. Dừng bằng `Ctrl+C`. Kiểm build:
 
+Swagger UI (chỉ trong môi trường Development): http://127.0.0.1:5088/swagger. Để thử endpoint cần đăng nhập, gọi `POST /api/auth/register` hoặc `POST /api/auth/login`, sao chép `accessToken`, bấm **Authorize** rồi dán token (không thêm chữ `Bearer`).
+
 ```powershell
 .\scripts\check-dev.ps1
 ```
