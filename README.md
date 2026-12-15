@@ -7,7 +7,9 @@ Mở backend bằng Rider: `C:\prj\expense\backend\Expense.sln`. Startup project
 - Backend ASP.NET Core .NET 10 theo bốn project Domain, Application, Infrastructure và Api.
 - SQLite local, EF Core migration, đăng ký/đăng nhập, JWT, refresh token, logout, sổ cá nhân riêng cho mỗi tài khoản.
 - BAL-01: thiết lập số dư ban đầu một lần, nhận diện lần gửi lại bằng `operationId`.
-- Expo mobile: đăng ký, đăng nhập, xem sổ, thiết lập số dư ban đầu và đăng xuất. Access token chỉ ở bộ nhớ; mở lại app cần đăng nhập lại.
+- CAT-01: danh mục Thu/Chi riêng từng sổ, hai danh mục “Khác” mặc định, tạo danh mục và chống tạo trùng khi gửi lại.
+- TX-01: ghi khoản Chi, kiểm tra danh mục thuộc sổ cá nhân, chống ghi trùng và tính số dư hiện tại từ mốc theo dõi.
+- Expo mobile: đăng ký, đăng nhập, xem sổ, thiết lập số dư ban đầu, tạo danh mục Chi, ghi khoản Chi, xem số dư và đăng xuất. Access token chỉ ở bộ nhớ; mở lại app cần đăng nhập lại.
 
 Đây là bản dựng lại từ ngữ cảnh bàn giao và code đã kiểm chứng trong chat. DB cũ, Angular web, bộ SRS và lịch sử Git cũ không nằm trong bản này. Xem `docs/REBUILD_STATUS.md`.
 
@@ -45,6 +47,30 @@ Xem [hướng dẫn mobile](mobile/README.md). Cần Node 22.13+ hoặc 24.3+; m
 }
 ```
 
-`GET /api/books/me` trả sổ của người đang đăng nhập. `GET /api/dashboard` hiện còn trả số liệu Thu/Chi bằng 0; giao dịch chưa được triển khai.
+`GET /api/books/me` trả sổ của người đang đăng nhập. `GET /api/dashboard` trả số dư hiện tại, tổng Thu/Chi và các giao dịch gần đây.
 
 Kiểm tra HTTP thực với API đang chạy: dùng Node 24 chạy `tests/auth-bal01-smoke.mjs` từ thư mục repo.
+
+## API học buổi 5
+
+Tất cả endpoint bên dưới yêu cầu `Authorization: Bearer <accessToken>` và chỉ truy cập sổ của chính người đăng nhập.
+
+- `GET /api/books/me/categories`: danh mục còn hoạt động, có thể lọc `?kind=Expense` hoặc `?kind=Income`.
+- `POST /api/books/me/categories`: tạo danh mục với `operationId`, `kind` và `name`. Tạo mới trả 201, gửi lại y nguyên trả 200, cùng mã nhưng dữ liệu khác trả 409.
+- `GET /api/books/me/transactions`: 20 khoản gần đây.
+- `POST /api/books/me/transactions`: ghi khoản Chi với `operationId`, `categoryId` của danh mục Chi trong sổ, `amountVnd`, `occurredOn` (YYYY-MM-DD) và `note` tùy chọn. Chỉ ghi một lần cho mỗi `operationId`.
+- `GET /api/dashboard`: `currentBalanceVnd = openingAmountVnd + Thu - Chi` tính từ `trackingStartOn`.
+
+Ví dụ JSON ghi Chi:
+
+```json
+{
+  "operationId": "ea826185-4a5d-4e21-8dbf-dd7c0f9ff24e",
+  "categoryId": "2719775f-c742-414c-925d-ea6920099ff4",
+  "amountVnd": 45000,
+  "occurredOn": "2026-12-14",
+  "note": "Bữa trưa"
+}
+```
+
+Kiểm tra HTTP của buổi 5 bằng `tests/cat-tx01-smoke.mjs` khi API đang chạy.

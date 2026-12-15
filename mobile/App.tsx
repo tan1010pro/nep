@@ -11,6 +11,10 @@ type Book = {
   id: string; name: string; currency: string;
   openingAmountVnd: number | null; trackingStartOn: string | null;
 };
+type Category = { id: string; kind: 'Income' | 'Expense'; name: string };
+type Transaction = { id: string; categoryId: string; amountVnd: number; occurredOn: string; note: string };
+type Dashboard = { currentBalanceVnd: number | null; expense: number; transactionCount: number };
+const todayInVietnam = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 
@@ -43,11 +47,31 @@ export default function App() {
   const [displayName, setDisplayName] = useState('');
   const [session, setSession] = useState<Session | null>(null);
   const [book, setBook] = useState<Book | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [amount, setAmount] = useState('');
   const [startOn, setStartOn] = useState('');
   const [operationId, setOperationId] = useState<string | null>(null);
+  const [categoryName, setCategoryName] = useState('');
+  const [categoryOperationId, setCategoryOperationId] = useState<string | null>(null);
+  const [expenseCategoryId, setExpenseCategoryId] = useState<string | null>(null);
+  const [expenseAmount, setExpenseAmount] = useState('');
+  const [expenseDate, setExpenseDate] = useState(todayInVietnam());
+  const [expenseNote, setExpenseNote] = useState('');
+  const [expenseOperationId, setExpenseOperationId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  async function refreshData(token: string) {
+    const [ownBook, ownCategories, ownDashboard, recent] = await Promise.all([
+      api<Book>('/api/books/me', 'GET', undefined, token),
+      api<Category[]>('/api/books/me/categories', 'GET', undefined, token),
+      api<Dashboard>('/api/dashboard', 'GET', undefined, token),
+      api<Transaction[]>('/api/books/me/transactions', 'GET', undefined, token),
+    ]);
+    setBook(ownBook); setCategories(ownCategories); setDashboard(ownDashboard); setTransactions(recent);
+  }
 
   async function authenticate() {
     setBusy(true); setError('');
@@ -55,9 +79,8 @@ export default function App() {
       const result = await api<Session>(`/api/auth/${mode}`, 'POST', mode === 'login'
         ? { email: email.trim(), password }
         : { email: email.trim(), password, displayName: displayName.trim() });
-      const ownBook = await api<Book>('/api/books/me', 'GET', undefined, result.accessToken);
+      await refreshData(result.accessToken);
       setSession(result);
-      setBook(ownBook);
       setPassword('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể kết nối API.');
@@ -78,11 +101,47 @@ export default function App() {
       await api('/api/books/me/opening-balance', 'PUT', {
         operationId: id, openingAmountVnd: Number(amount), trackingStartOn: startOn,
       }, session.accessToken);
-      setBook(await api<Book>('/api/books/me', 'GET', undefined, session.accessToken));
+      await refreshData(session.accessToken);
       setOperationId(null);
     } catch (cause) {
       if (cause instanceof HttpError && cause.status < 500) setOperationId(null);
       setError(cause instanceof Error ? cause.message : 'Chưa rõ kết quả lưu. Thử lại cùng dữ liệu.');
+    } finally { setBusy(false); }
+  }
+
+  async function createCategory() {
+    if (!session || !categoryName.trim()) { setError('Nhập tên danh mục Chi.'); return; }
+    const id = categoryOperationId ?? Crypto.randomUUID();
+    setCategoryOperationId(id); setBusy(true); setError('');
+    try {
+      const created = await api<Category>('/api/books/me/categories', 'POST',
+        { operationId: id, kind: 'Expense', name: categoryName.trim() }, session.accessToken);
+      await refreshData(session.accessToken);
+      setExpenseCategoryId(created.id); setCategoryName(''); setCategoryOperationId(null);
+    } catch (cause) {
+      if (cause instanceof HttpError && cause.status < 500) setCategoryOperationId(null);
+      setError(cause instanceof Error ? cause.message : 'Chưa rõ kết quả tạo. Thử lại cùng dữ liệu.');
+    } finally { setBusy(false); }
+  }
+
+  async function createExpense() {
+    if (!session || !expenseCategoryId || !/^\d+$/.test(expenseAmount) ||
+        !Number.isSafeInteger(Number(expenseAmount)) || Number(expenseAmount) < 1 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
+      setError('Chọn danh mục, nhập số tiền nguyên dương và ngày dạng YYYY-MM-DD.'); return;
+    }
+    const id = expenseOperationId ?? Crypto.randomUUID();
+    setExpenseOperationId(id); setBusy(true); setError('');
+    try {
+      await api('/api/books/me/transactions', 'POST', {
+        operationId: id, categoryId: expenseCategoryId, amountVnd: Number(expenseAmount),
+        occurredOn: expenseDate, note: expenseNote.trim(),
+      }, session.accessToken);
+      await refreshData(session.accessToken);
+      setExpenseAmount(''); setExpenseNote(''); setExpenseOperationId(null);
+    } catch (cause) {
+      if (cause instanceof HttpError && cause.status < 500) setExpenseOperationId(null);
+      setError(cause instanceof Error ? cause.message : 'Chưa rõ kết quả ghi. Thử lại cùng dữ liệu.');
     } finally { setBusy(false); }
   }
 
@@ -91,7 +150,8 @@ export default function App() {
     setBusy(true); setError('');
     try {
       await api('/api/auth/logout', 'POST', undefined, session.accessToken);
-      setSession(null); setBook(null); setOperationId(null); setPassword('');
+      setSession(null); setBook(null); setCategories([]); setTransactions([]); setDashboard(null);
+      setOperationId(null); setCategoryOperationId(null); setExpenseOperationId(null); setPassword('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể đăng xuất trên server.');
     } finally { setBusy(false); }
@@ -143,6 +203,46 @@ export default function App() {
                 <Text style={styles.note}>Số dư ban đầu · từ {book.trackingStartOn}</Text>
               </>
             )}
+            {dashboard?.currentBalanceVnd != null && (
+              <>
+                <Text style={styles.label}>Số dư hiện tại</Text>
+                <Text style={styles.amount}>{dashboard.currentBalanceVnd.toLocaleString('vi-VN')} ₫</Text>
+              </>
+            )}
+            <Text style={styles.heading}>Danh mục Chi</Text>
+            <View style={styles.choices}>
+              {categories.filter(item => item.kind === 'Expense').map(item => (
+                <Pressable key={item.id} disabled={busy || !!expenseOperationId}
+                  style={[styles.choice, expenseCategoryId === item.id && styles.choiceSelected]}
+                  onPress={() => setExpenseCategoryId(item.id)}>
+                  <Text>{item.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput style={styles.input} placeholder="Tên danh mục Chi mới" value={categoryName}
+              onChangeText={setCategoryName} editable={!busy && !categoryOperationId} />
+            <Pressable style={styles.button} onPress={createCategory} disabled={busy}>
+              <Text style={styles.buttonText}>Thêm danh mục Chi</Text>
+            </Pressable>
+            <Text style={styles.heading}>Ghi khoản Chi</Text>
+            <TextInput style={styles.input} placeholder="Số tiền (VND)" value={expenseAmount}
+              onChangeText={setExpenseAmount} keyboardType="numeric" editable={!busy && !expenseOperationId} />
+            <TextInput style={styles.input} placeholder="Ngày chi (YYYY-MM-DD)" value={expenseDate}
+              onChangeText={setExpenseDate} editable={!busy && !expenseOperationId} />
+            <TextInput style={styles.input} placeholder="Ghi chú (tùy chọn)" value={expenseNote}
+              onChangeText={setExpenseNote} editable={!busy && !expenseOperationId} />
+            <Pressable style={styles.button} onPress={createExpense} disabled={busy}>
+              <Text style={styles.buttonText}>Lưu khoản Chi</Text>
+            </Pressable>
+            <Text style={styles.heading}>Gần đây</Text>
+            {transactions.length === 0 && <Text style={styles.note}>Chưa có khoản Chi.</Text>}
+            {transactions.map(item => (
+              <View key={item.id} style={styles.transaction}>
+                <Text>{categories.find(category => category.id === item.categoryId)?.name ?? 'Danh mục Chi'}</Text>
+                <Text>{item.occurredOn} · {item.amountVnd.toLocaleString('vi-VN')} ₫</Text>
+                {!!item.note && <Text style={styles.note}>{item.note}</Text>}
+              </View>
+            ))}
             <Pressable onPress={logout} disabled={busy}>
               <Text style={styles.link}>Đăng xuất</Text>
             </Pressable>
@@ -171,4 +271,8 @@ const styles = StyleSheet.create({
   amount: { color: '#183d31', fontSize: 28, fontWeight: '700' },
   loading: { marginTop: 10 },
   error: { color: '#a33a2b', marginTop: 8 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { borderWidth: 1, borderColor: '#9bb2a2', borderRadius: 20, padding: 10 },
+  choiceSelected: { backgroundColor: '#c6e5d1', borderColor: '#245641' },
+  transaction: { borderTopWidth: 1, borderColor: '#dbe5dd', paddingVertical: 10, gap: 3 },
 });

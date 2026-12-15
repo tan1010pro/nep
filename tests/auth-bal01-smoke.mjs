@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-const base = 'http://127.0.0.1:5088';
+const base = process.env.NEP_API_URL ?? 'http://127.0.0.1:5088';
 const call = async (path, method = 'GET', body, token) => {
   const response = await fetch(base + path, {
     method,
