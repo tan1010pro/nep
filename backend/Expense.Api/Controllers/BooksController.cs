@@ -21,6 +21,14 @@ public sealed class BooksController(OpeningBalanceService openingBalance, IOpeni
         });
     }
 
+    [HttpPut("opening-balance/edit")]
+    public async Task<IActionResult> EditOpeningBalance(EditOpeningBalanceInput input, CancellationToken ct)
+    {
+        var ownerId = Guid.Parse(User.FindFirstValue("sub")!);
+        var book = await openingBalance.EditAsync(ownerId, input, ct);
+        return Ok(new { book.Id, book.OpeningAmountVnd, book.TrackingStartOn });
+    }
+
     [HttpPut("opening-balance")]
     public async Task<IActionResult> SetOpeningBalance(SetOpeningBalanceRequest request, CancellationToken ct)
     {

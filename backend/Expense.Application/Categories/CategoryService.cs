@@ -6,7 +6,9 @@ namespace Expense.Application.Categories;
 
 public sealed record CreateCategoryInput(Guid? OperationId, string? Kind, string? Name);
 public sealed record CreateCategoryResult(Category Category, bool Replayed);
-
+public sealed record ChangeCategoryInput(
+    string? ExpectedName,
+    string? Name);
 public interface ICategoryRepository
 {
     Task<Book?> FindOwnedBookAsync(Guid ownerId, CancellationToken ct);
@@ -15,6 +17,24 @@ public interface ICategoryRepository
     Task<Category?> FindActiveByNameAsync(Guid bookId, CategoryKind kind, string normalizedName, CancellationToken ct);
     Task<IReadOnlyList<Category>> ListActiveAsync(Guid bookId, CategoryKind? kind, CancellationToken ct);
     Task<bool> TryAddAsync(Category category, CancellationToken ct);
+    Task<int> TryRenameAsync(
+        Guid bookId,
+        Guid id,
+        string expectedName,
+        string name,
+        string normalizedName,
+        CancellationToken ct);
+
+    Task<int> TryArchiveAsync(
+        Guid bookId,
+        Guid id,
+        string expectedName,
+        DateTimeOffset now,
+        CancellationToken ct);
+
+    Task<IReadOnlyList<Category>> ListAllAsync(
+        Guid bookId,
+        CancellationToken ct);
 }
 
 public sealed class CategoryService(ICategoryRepository repository)
@@ -66,10 +86,143 @@ public sealed class CategoryService(ICategoryRepository repository)
         return await repository.FindByIdAsync(book.Id, id, ct)
             ?? throw new AppException("category_not_found", "Không tìm thấy danh mục.", 404);
     }
+public async Task<IReadOnlyList<Category>> ListAllAsync(
+    Guid ownerId,
+    CancellationToken ct)
+{
+    var book = await repository.FindOwnedBookAsync(
+        ownerId,
+        ct)
+        ?? throw new AppException(
+            "book_not_found",
+            "Không tìm thấy sổ cá nhân.",
+            404);
 
+    return await repository.ListAllAsync(
+        book.Id,
+        ct);
+}
+
+public async Task<Category> RenameAsync(
+    Guid ownerId,
+    Guid id,
+    ChangeCategoryInput input,
+    CancellationToken ct)
+{
+    var row = await GetAsync(ownerId, id, ct);
+
+    if (string.IsNullOrWhiteSpace(input.ExpectedName))
+    {
+        throw new AppException(
+            "expected_name_required",
+            "Cần tên danh mục đang hiển thị.");
+    }
+
+    var name = input.Name?
+        .Trim()
+        .Normalize(NormalizationForm.FormC);
+
+    if (string.IsNullOrWhiteSpace(name) || name.Length > 50)
+    {
+        throw new AppException(
+            "invalid_category_name",
+            "Tên danh mục cần có 1–50 ký tự.");
+    }
+
+    if (row.Name != input.ExpectedName)
+    {
+        throw CategoryConflict();
+    }
+
+    var normalized = name.ToUpperInvariant();
+
+    var same = await repository.FindActiveByNameAsync(
+        row.BookId,
+        row.Kind,
+        normalized,
+        ct);
+
+    if (same is not null && same.Id != id)
+    {
+        throw new AppException(
+            "category_name_exists",
+            "Tên danh mục đã có trong sổ và loại này.",
+            409);
+    }
+
+    try
+    {
+        var updatedRows = await repository.TryRenameAsync(
+            row.BookId,
+            id,
+            input.ExpectedName,
+            name,
+            normalized,
+            ct);
+
+        if (updatedRows != 1)
+        {
+            throw CategoryConflict();
+        }
+    }
+    catch (CategoryNameConflictException)
+    {
+        throw new AppException(
+            "category_name_exists",
+            "Tên danh mục đã có trong sổ và loại này.",
+            409);
+    }
+
+    row.Name = name;
+    row.NormalizedName = normalized;
+
+    return row;
+}
+
+public async Task ArchiveAsync(
+    Guid ownerId,
+    Guid id,
+    string? expectedName,
+    DateTimeOffset now,
+    CancellationToken ct)
+{
+    var row = await GetAsync(ownerId, id, ct);
+
+    if (string.IsNullOrWhiteSpace(expectedName))
+    {
+        throw new AppException(
+            "expected_name_required",
+            "Cần tên danh mục đang hiển thị.");
+    }
+
+    if (row.Name != expectedName)
+    {
+        throw CategoryConflict();
+    }
+
+    var updatedRows = await repository.TryArchiveAsync(
+        row.BookId,
+        id,
+        expectedName,
+        now,
+        ct);
+
+    if (updatedRows != 1)
+    {
+        throw CategoryConflict();
+    }
+}
+
+private static AppException CategoryConflict()
+{
+    return new AppException(
+        "category_conflict",
+        "Danh mục đã thay đổi. Hãy tải lại.",
+        409);
+}
     private static CreateCategoryResult ResolveReplay(Category prior, CategoryKind kind, string name)
     {
-        if (prior.Kind != kind || prior.Name != name)
+        if (prior.ArchivedAt is not null || prior.Kind != kind || prior.Name != name)
             throw new AppException("operation_conflict", "Mã lần tạo đã dùng với dữ liệu khác.", 409);
         return new(prior, true);
     }

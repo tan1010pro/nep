@@ -9,7 +9,7 @@ Mở backend bằng Rider: `C:\prj\expense\backend\Expense.sln`. Startup project
 - BAL-01: thiết lập số dư ban đầu một lần, nhận diện lần gửi lại bằng `operationId`.
 - CAT-01: danh mục Thu/Chi riêng từng sổ, hai danh mục “Khác” mặc định, tạo danh mục và chống tạo trùng khi gửi lại.
 - TX-01: ghi khoản Chi, kiểm tra danh mục thuộc sổ cá nhân, chống ghi trùng và tính số dư hiện tại từ mốc theo dõi.
-- Expo mobile: đăng ký, đăng nhập, xem sổ, thiết lập số dư ban đầu, tạo danh mục Chi, ghi khoản Chi, xem số dư và đăng xuất. Access token chỉ ở bộ nhớ; mở lại app cần đăng nhập lại.
+- Expo mobile: đăng ký, đăng nhập, xem sổ, thiết lập số dư ban đầu, tạo danh mục Chi, ghi Thu/Chi, lọc lịch sử, sửa và xóa mềm giao dịch, xem số dư và đăng xuất. Access token chỉ ở bộ nhớ; mở lại app cần đăng nhập lại.
 
 Đây là bản dựng lại từ ngữ cảnh bàn giao và code đã kiểm chứng trong chat. DB cũ, Angular web, bộ SRS và lịch sử Git cũ không nằm trong bản này. Xem `docs/REBUILD_STATUS.md`.
 
@@ -57,7 +57,7 @@ Tất cả endpoint bên dưới yêu cầu `Authorization: Bearer <accessToken>
 
 - `GET /api/books/me/categories`: danh mục còn hoạt động, có thể lọc `?kind=Expense` hoặc `?kind=Income`.
 - `POST /api/books/me/categories`: tạo danh mục với `operationId`, `kind` và `name`. Tạo mới trả 201, gửi lại y nguyên trả 200, cùng mã nhưng dữ liệu khác trả 409.
-- `GET /api/books/me/transactions`: 20 khoản gần đây.
+- `GET /api/books/me/transactions` trả trang gồm `items`, `page`, `pageSize`, `hasMore`. Mặc định 20 dòng mỗi trang.
 - `POST /api/books/me/transactions`: ghi khoản Chi với `operationId`, `categoryId` của danh mục Chi trong sổ, `amountVnd`, `occurredOn` (YYYY-MM-DD) và `note` tùy chọn. Chỉ ghi một lần cho mỗi `operationId`.
 - `GET /api/dashboard`: `currentBalanceVnd = openingAmountVnd + Thu - Chi` tính từ `trackingStartOn`.
 
@@ -74,3 +74,12 @@ Ví dụ JSON ghi Chi:
 ```
 
 Kiểm tra HTTP của buổi 5 bằng `tests/cat-tx01-smoke.mjs` khi API đang chạy.
+
+## Giao dịch buổi 6 đến 8
+
+- `POST /api/books/me/transactions/income` ghi Thu với danh mục Thu. Lịch sử hỗ trợ `from`, `to`, `kind`, `categoryId`, `page` và `pageSize`.
+- `PUT /api/books/me/transactions/{id}` nhận `version`, `categoryId`, `amountVnd`, `occurredOn` và `note` tùy chọn. Loại Thu/Chi giữ nguyên. Thành công trả 200 cùng phiên bản mới.
+- `DELETE /api/books/me/transactions/{id}?version=2` xóa mềm dòng đang ở phiên bản 2 và trả 204. Dùng phiên bản đã đọc của giao dịch.
+- Dòng đã xóa hoặc ngoài sổ trả 404. Khi gặp `409 version_conflict`, tải lại để xem thay đổi trước khi thử lại.
+
+Xem [hướng dẫn buổi 8](docs/Buoi_08_Nep_Sua_va_Xoa_mem_giao_dich.md) để chạy `tests/tx08-smoke.mjs` với SQLite riêng.

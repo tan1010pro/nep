@@ -1,13 +1,13 @@
 # Nếp: lộ trình 14 buổi
 
-Trạng thái ngày 17/12/2026: buổi 1–5 đã dựng lại trong repo; buổi 6 có tài liệu và code mẫu để tự dán, chưa được áp vào code chính. Buổi 7–14 là kế hoạch, cần kiểm lại với repo ở đầu mỗi buổi.
+Buổi 1–5 đã dựng lại trong repo; code buổi 6–10 đã được bổ sung và chưa commit. Buổi 10 đã kiểm API bốn tài khoản, migration trên SQLite thử và bundle Android. Phạm vi buổi 10 là bản học, chưa có lời mời/chấp nhận hay quản lý quyền sau khi thêm. Quy tắc chỉnh mốc buổi 9 là đề xuất vì chưa có đặc tả gốc BAL-02/BAL-03. Buổi 11–14 là kế hoạch.
 
 | Buổi | Nội dung | Dấu hiệu hoàn thành |
 | --- | --- | --- |
 | 1–5 | Auth, sổ cá nhân, số dư ban đầu, danh mục Thu/Chi, ghi Chi | Các luồng đã có trong bản dựng lại. |
 | 6 | Ghi Thu và kiểm số dư | Thu tăng số dư; gửi lại không ghi hai lần. |
 | 7 | Lịch sử và bộ lọc | Lọc theo ngày, loại, danh mục; phân trang trên mobile. |
-| 8 | Sửa và xóa mềm giao dịch | Số dư tính lại đúng, có kiểm tra ghi đồng thời. |
+| 8 | Sửa và xóa mềm giao dịch | Đã kiểm số dư sau sửa/xóa và xung đột Version khi hai yêu cầu cùng sửa. |
 | 9 | Sửa/lưu trữ danh mục và chỉnh mốc số dư | Giữ đúng ràng buộc dữ liệu cũ, BAL-02/BAL-03. |
 | 10 | Sổ gia đình và quyền cơ bản | Tạo sổ, thêm thành viên, giới hạn quyền xem và ghi. |
 | 11 | Báo cáo và gợi ý AI | Tổng Thu/Chi theo tháng; AI đưa gợi ý dựa trên số liệu đã tổng hợp. |

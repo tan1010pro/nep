@@ -28,7 +28,57 @@ public sealed class CategoriesController(CategoryService categories) : Controlle
         var rows = await categories.ListAsync(ownerId, kind, ct);
         return Ok(rows.Select(x => View(x, false)));
     }
+    [HttpGet("all")]
+    public async Task<IActionResult> All(
+        CancellationToken ct)
+    {
+        var ownerId = Guid.Parse(
+            User.FindFirstValue("sub")!);
 
+        var rows = await categories.ListAllAsync(
+            ownerId,
+            ct);
+
+        return Ok(rows.Select(x => View(x, false)));
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Rename(
+        Guid id,
+        ChangeCategoryInput input,
+        CancellationToken ct)
+    {
+        var ownerId = Guid.Parse(
+            User.FindFirstValue("sub")!);
+
+        var row = await categories.RenameAsync(
+            ownerId,
+            id,
+            input,
+            ct);
+
+        return Ok(View(row, false));
+    }
+
+    [HttpPost("{id:guid}/archive")]
+    public async Task<IActionResult> Archive(
+        Guid id,
+        ChangeCategoryInput input,
+        [FromServices] TimeProvider clock,
+        CancellationToken ct)
+    {
+        var ownerId = Guid.Parse(
+            User.FindFirstValue("sub")!);
+
+        await categories.ArchiveAsync(
+            ownerId,
+            id,
+            input.ExpectedName,
+            clock.GetUtcNow(),
+            ct);
+
+        return NoContent();
+    }
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
@@ -36,8 +86,15 @@ public sealed class CategoriesController(CategoryService categories) : Controlle
         return Ok(View(await categories.GetAsync(ownerId, id, ct), false));
     }
 
-    private static object View(Category category, bool replayed) => new
+    private static object View(
+        Category category,
+        bool replayed) => new
     {
-        category.Id, category.BookId, kind = category.Kind.ToString(), category.Name, replayed
+        category.Id,
+        category.BookId,
+        kind = category.Kind.ToString(),
+        category.Name,
+        category.ArchivedAt,
+        replayed
     };
 }

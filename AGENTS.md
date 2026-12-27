@@ -6,3 +6,4 @@
 - Khi thay đổi code, chạy `scripts/check-dev.ps1`; với mobile, chạy thêm TypeScript, lint và bundle khi có thay đổi liên quan.
 - Người dùng học .NET từ nền C. Giải thích bằng tiếng Việt, từ request cụ thể tới controller, service, repository, DB. Với nghiệp vụ lõi của buổi 5, người dùng muốn tự gõ/dán và debug trừ khi yêu cầu sửa trực tiếp.
 - Giữ rõ trạng thái: đã kiểm chứng, đề xuất, chưa kiểm chứng. Không nói đã deploy hoặc chạy trên thiết bị khi chưa thực hiện.
+- Từ các buổi sau buổi 8, người dùng muốn tự chép code thủ công. Cung cấp đầy đủ code cần thêm hoặc thay, chỉ rõ file và vị trí, giải thích luồng chạy. Không tự chép code vào repo trừ khi người dùng yêu cầu trực tiếp trong buổi đó.

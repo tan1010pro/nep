@@ -66,7 +66,7 @@ equal(dashboard.data.currentBalanceVnd, 955_000, 'current balance');
 equal(dashboard.data.expense, 45_000, 'total expense');
 equal(dashboard.data.transactionCount, 1, 'replay did not duplicate');
 equal((await call('/api/dashboard', 'GET', undefined, b)).data.transactionCount, 0, 'other book has no expense');
-equal((await call('/api/books/me/transactions', 'GET', undefined, a)).data.length, 1, 'recent expense list');
+equal((await call('/api/books/me/transactions', 'GET', undefined, a)).data.items.length, 1, 'recent expense list');
 equal((await call('/api/books/me/transactions', 'POST', {
   ...expenseInput, operationId: randomUUID(), amountVnd: 10_000, occurredOn: yesterday,
 }, a)).status, 201, 'expense before tracking start');

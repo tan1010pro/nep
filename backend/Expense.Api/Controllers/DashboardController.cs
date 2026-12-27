@@ -35,7 +35,7 @@ public sealed class DashboardController(ExpenseDbContext db) : ControllerBase
             income, expense, difference = income - expense, currentBalanceVnd, transactionCount,
             transactions = recent.Select(x => new
             {
-                x.Id, x.CategoryId, kind = x.Kind.ToString(), x.AmountVnd, x.OccurredOn, x.Note
+                x.Id, x.CategoryId, kind = x.Kind.ToString(), x.AmountVnd, x.OccurredOn, x.Note, x.Version
             }),
             setupStage = book.OpeningAmountVnd is null ? "opening-balance-needed" : "transactions-ready"
         });
