@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Crypto from 'expo-crypto';
 import FamilyPanel from './FamilyPanel';
+import ReportPanel from './ReportPanel';
+import QuickDraftPanel from './QuickDraftPanel';
 import {
   ActivityIndicator,
   Alert,
@@ -1234,6 +1236,9 @@ export default function App() {
               </Pressable>
             )}
 
+            <QuickDraftPanel token={session.accessToken} apiUrl={apiUrl} request={api}
+              categories={categories} onSaved={() => { void reloadHistory(); }} />
+            <ReportPanel token={session.accessToken} request={api} />
             <FamilyPanel token={session.accessToken} request={api} />
 
             <Pressable

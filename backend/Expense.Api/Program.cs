@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Expense.Application.Reports;
+using Expense.Infrastructure.OpenAI;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment())
@@ -82,9 +84,19 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("advice", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
+builder.Services.AddScoped<IMonthlyReportRepository, MonthlyReportRepository>();
+
+builder.Services.AddScoped<MonthlyReportService>();
+
+builder.Services.AddHttpClient<IReportAdvice, OpenAiReportAdvice>(client =>
+
+    client.Timeout = TimeSpan.FromSeconds(45));
+builder.Services.AddHttpClient("quick-draft", client => client.Timeout = TimeSpan.FromSeconds(60));
 var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
