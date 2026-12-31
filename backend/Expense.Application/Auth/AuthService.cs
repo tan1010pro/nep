@@ -5,6 +5,15 @@ namespace Expense.Application.Auth;
 
 public sealed class AuthService(IAuthRepository repository, IPasswordService passwords, ITokenService tokens, TimeProvider clock)
 {
+    public async Task<UserProfile> GetProfileAsync(Guid userId, CancellationToken ct) =>
+        Profile(await repository.FindUserAsync(userId, ct) ?? throw Unauthorized());
+
+    public async Task<bool> IsSessionValidAsync(Guid sessionId, Guid userId, CancellationToken ct)
+    {
+        var session = await repository.FindSessionAsync(sessionId, ct);
+        return session is not null && session.UserId == userId &&
+            session.RevokedAt is null && session.ExpiresAt > clock.GetUtcNow();
+    }
     public async Task<AuthResult> RegisterAsync(RegisterInput input, CancellationToken ct)
     {
         var email = input.Email.Trim();

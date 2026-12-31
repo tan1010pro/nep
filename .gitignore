@@ -9,3 +9,10 @@ work/
 .dev-credentials.json
 .idea/
 *.DotSettings.user
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+backend/Expense.Api/appsettings.*.local.json

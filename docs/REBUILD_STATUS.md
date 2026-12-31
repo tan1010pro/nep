@@ -1,5 +1,11 @@
 # Tình trạng dựng lại Nếp — 20/12/2026
 
+## Cập nhật sau phản hồi kiến trúc
+
+- Dashboard và hồ sơ đăng nhập đã đi qua Application service/interface và repository; Quick Draft gọi OpenAI qua interface và implementation ở Infrastructure. API response được giữ theo hợp đồng cũ. JWT session validation đi qua AuthService/IAuthRepository; Program.cs vẫn là composition root và áp migration development.
+- Thêm `mobile/.env.example`, quy tắc ignore cấu hình local và tài liệu onboarding, cấu hình, kiến trúc. `appsettings.json` trong repo hiện chỉ có cấu hình local không bí mật; JWT key local do script tạo trong file bị ignore. Cần thu hồi key từng lộ nếu có, vì xóa file không xóa lịch sử.
+- Đã thử build backend và các bài HTTP với SQLite riêng cho auth, dashboard, sửa/xóa, số dư, sổ gia đình, profile, nháp chữ khi thiếu key và session bị thu hồi. Chưa gọi OpenAI thật, chưa thử audio/camera trên thiết bị hay deployment. Refactor chưa biến toàn bộ hệ thống thành Clean Architecture hoàn chỉnh; xem `docs/ARCHITECTURE.md`.
+
 Repo cũ ở `Documents/Codex/2026-10-26/ch-n-qu-t-ko-dc` đã bị xóa. Khi kiểm tra, chỉ còn `backend/.ai` và `backend/.idea`; không thấy `Expense.sln`, nguồn Nếp trong Thùng rác, bản zip hoặc Git remote của repo đó. Bản này được dựng lại ở `C:\prj\expense` theo ngữ cảnh chat và code BAL-01 đã đọc trước khi mất repo. Git history mới bắt đầu từ bản dựng lại.
 
 ## Có và đã kiểm

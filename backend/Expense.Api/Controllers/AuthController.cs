@@ -1,16 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Expense.Application.Auth;
-using Expense.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 
 namespace Expense.Api.Controllers;
 
 [ApiController, Route("api/auth")]
-public sealed class AuthController(AuthService auth, ExpenseDbContext db, IWebHostEnvironment environment, IConfiguration configuration) : ControllerBase
+public sealed class AuthController(AuthService auth, IWebHostEnvironment environment, IConfiguration configuration) : ControllerBase
 {
     private const string CookieName = "expense_refresh";
     public sealed record LoginRequest([Required, EmailAddress, MaxLength(254)] string Email, [Required, MaxLength(128)] string Password);
@@ -46,8 +44,7 @@ public sealed class AuthController(AuthService auth, ExpenseDbContext db, IWebHo
     public async Task<IActionResult> Me(CancellationToken ct)
     {
         var uid = Guid.Parse(User.FindFirstValue("sub")!);
-        var user = await db.Users.AsNoTracking().SingleAsync(x => x.Id == uid, ct);
-        return Ok(AuthService.Profile(user));
+        return Ok(await auth.GetProfileAsync(uid, ct));
     }
 
     private IActionResult SessionResponse(AuthResult result)

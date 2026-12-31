@@ -1,85 +1,73 @@
-# Nếp — bản dựng lại tại C:\prj\expense
+# Nếp quản lý thu chi
 
-Mở backend bằng Rider: `C:\prj\expense\backend\Expense.sln`. Startup project là `Expense.Api`.
+Nếp là ứng dụng học và thực hành quản lý thu chi: backend ASP.NET Core, SQLite và ứng dụng Expo/React Native. Người dùng có sổ cá nhân, giao dịch Thu/Chi, lịch sử, báo cáo tháng, sổ gia đình và tính năng AI tạo gợi ý hoặc bản nháp. Đây là bản dựng lại, chưa phải sản phẩm đã triển khai; các giới hạn và phần chưa kiểm chứng được ghi tại [REBUILD_STATUS](docs/REBUILD_STATUS.md).
 
-## Trạng thái đã dựng lại
+## Bắt đầu cho người mới
 
-- Backend ASP.NET Core .NET 10 theo bốn project Domain, Application, Infrastructure và Api.
-- SQLite local, EF Core migration, đăng ký/đăng nhập, JWT, refresh token, logout, sổ cá nhân riêng cho mỗi tài khoản.
-- BAL-01: thiết lập số dư ban đầu một lần, nhận diện lần gửi lại bằng `operationId`.
-- CAT-01: danh mục Thu/Chi riêng từng sổ, hai danh mục “Khác” mặc định, tạo danh mục và chống tạo trùng khi gửi lại.
-- TX-01: ghi khoản Chi, kiểm tra danh mục thuộc sổ cá nhân, chống ghi trùng và tính số dư hiện tại từ mốc theo dõi.
-- Expo mobile: đăng ký, đăng nhập, xem sổ, thiết lập số dư ban đầu, tạo danh mục Chi, ghi Thu/Chi, lọc lịch sử, sửa và xóa mềm giao dịch, xem số dư và đăng xuất. Access token chỉ ở bộ nhớ; mở lại app cần đăng nhập lại.
-
-Đây là bản dựng lại từ ngữ cảnh bàn giao và code đã kiểm chứng trong chat. DB cũ, Angular web, bộ SRS và lịch sử Git cũ không nằm trong bản này. Xem `docs/REBUILD_STATUS.md`.
-
-## Chạy API trên Windows PowerShell
-
-SDK .NET 10.0.403 đã được cài riêng tại `work/tooling/dotnet/`. Từ `C:\prj\expense`:
+Chuẩn bị .NET SDK 10, Node.js đáp ứng Expo SDK 58 (22.13+ hoặc 24.3+), npm và Android Emulator hoặc điện thoại. Mở `backend/Expense.sln` bằng Rider hoặc VS Code. Lệnh dưới đây chạy tại thư mục gốc repo trong PowerShell trên Windows; thay đường dẫn theo vị trí bạn clone.
 
 ```powershell
+cd C:\prj\expense
 .\scripts\start-dev.ps1
 ```
 
-API: http://127.0.0.1:5088/api/health. Lần chạy đầu tạo cấu hình JWT local và áp migration vào `backend/Expense.Api/App_Data/expense.db`. Dừng bằng `Ctrl+C`. Kiểm build:
+Lần đầu script tạo `backend/Expense.Api/appsettings.Development.local.json` chứa JWT key ngẫu nhiên và chỉ dùng local. File này và `backend/Expense.Api/App_Data/` bị Git bỏ qua. Backend development tự áp EF Core migrations; dữ liệu local nằm trong SQLite. Kiểm tra `http://127.0.0.1:5088/api/health`, Swagger tại `http://127.0.0.1:5088/swagger`. Dừng bằng Ctrl+C. Không dùng key local hoặc cấu hình này cho production.
 
-Swagger UI (chỉ trong môi trường Development): http://127.0.0.1:5088/swagger. Để thử endpoint cần đăng nhập, gọi `POST /api/auth/register` hoặc `POST /api/auth/login`, sao chép `accessToken`, bấm **Authorize** rồi dán token (không thêm chữ `Bearer`).
+Mở terminal khác:
 
 ```powershell
+cd C:\prj\expense\mobile
+npm ci
+Copy-Item .env.example .env
+npx expo start
+```
+
+`.env.example` mặc định dùng `http://10.0.2.2:5088` cho Android Emulator. Điện thoại thật cần địa chỉ backend có thể truy cập từ điện thoại, cùng cấu hình mạng phù hợp; localhost trên điện thoại không phải máy tính. Đọc [mobile/README.md](mobile/README.md) và [Expo environment variables](https://docs.expo.dev/guides/environment-variables/). Không đưa secret vào biến `EXPO_PUBLIC_`: Expo đưa các giá trị này vào app.
+
+## Cấu hình và secret
+
+`appsettings.json` chỉ có cấu hình mặc định không bí mật: đường dẫn SQLite cục bộ, JWT issuer/audience và logging; không có JWT signing key hay OpenAI key. Xem [hướng dẫn cấu hình](docs/CONFIGURATION.md) để thiết lập `Jwt__Key`, `OPENAI_API_KEY`, `OPENAI_MODEL` và model âm thanh. Key thực không được ghi vào source, `.env.example` hay Git; `.env` và file settings local đã bị ignore. Một key đã từng commit hoặc lộ ra cần được thu hồi/thay thế ở nhà cung cấp: xóa khỏi file hiện tại không xóa lịch sử Git.
+
+## Kiến trúc
+
+```text
+Mobile → API Controller → Application Service → interface
+                                                  ↓
+                             Infrastructure repository / OpenAI client
+                                                  ↓
+                                             SQLite / OpenAI
+```
+
+`Domain` chứa entity và quy tắc nền; `Application` chứa use case, contract và interface; `Infrastructure` hiện thực truy cập SQLite và OpenAI; `Api` nhận HTTP, xác thực và chuyển kết quả. `Program.cs` là composition root cấu hình DI, JWT và migration development. Xem [kiến trúc và giới hạn](docs/ARCHITECTURE.md).
+
+## Các API chính
+
+| Nhóm | Endpoint | Mục đích |
+| --- | --- | --- |
+| Auth | `POST /api/auth/register`, `/login`; `GET /api/auth/me` | Tài khoản và phiên đăng nhập |
+| Sổ | `GET /api/books/me`, `PUT /api/books/me/opening-balance` | Sổ cá nhân và số dư đầu kỳ |
+| Giao dịch | `GET/POST /api/books/me/transactions`, `POST .../income`, `PUT/DELETE .../{id}` | Thu/Chi, lọc, sửa, xóa mềm |
+| Dashboard | `GET /api/dashboard` | Số dư và giao dịch gần đây |
+| Báo cáo | `GET /api/books/me/reports/monthly?year=2026&month=12` | Tổng Thu/Chi trong tháng |
+| Gợi ý | `POST /api/books/me/reports/monthly/advice?year=2026&month=12` | Gợi ý dựa trên số tổng hợp |
+| Nhập nhanh | `POST /api/books/me/quick-draft/text`, `/audio`, `/receipt` | Tạo bản nháp, người dùng xác nhận trước khi lưu |
+| Gia đình | `/api/family-books` | Tạo sổ, thành viên và giao dịch gia đình |
+
+Endpoint bảo vệ cần `Authorization: Bearer <accessToken>`. `operationId` giúp nhận diện yêu cầu tạo được gửi lại; sửa/xóa giao dịch dùng `version` để phát hiện xung đột. AI có thể sai: app không tự lưu bản nháp, và dữ liệu gửi đi được thông báo trên giao diện.
+
+## Kiểm tra trước khi gửi thay đổi
+
+```powershell
+cd C:\prj\expense
 .\scripts\check-dev.ps1
+cd mobile
+npm run typecheck
+npm run lint
+npx expo export --platform android --output-dir dist
 ```
 
-## Chạy mobile
+Bundle JavaScript không phải APK đã cài. Các bài HTTP trong `tests/` tạo tài khoản và dữ liệu: chỉ chạy với API dùng **SQLite thử riêng**, không chạy vào database cá nhân. Ví dụ `NEP_API_URL=http://127.0.0.1:<port-thu>` và xem từng script trước khi chạy. Chưa có kiểm thử đầy đủ trên thiết bị hoặc OpenAI thật; không công bố là đã qua nếu chưa thực hiện.
 
-Xem [hướng dẫn mobile](mobile/README.md). Cần Node 22.13+ hoặc 24.3+; máy này có Node 24 trong Codex runtime. URL Android Emulator là `http://10.0.2.2:5088`.
+## Hỗ trợ và giới hạn
 
-## API học buổi 4
-
-`POST /api/auth/register` nhận `email`, `password` (12–128 ký tự), `displayName`. Response chứa `accessToken`. Khi đăng ký, backend tạo `User` và `Book` có `OwnerId = User.Id`.
-
-`PUT /api/books/me/opening-balance` yêu cầu `Authorization: Bearer <accessToken>` và JSON:
-
-```json
-{
-  "operationId": "a91efdbb-a29a-45d4-98a1-c2c479bf0388",
-  "openingAmountVnd": 350000,
-  "trackingStartOn": "2026-12-09"
-}
-```
-
-`GET /api/books/me` trả sổ của người đang đăng nhập. `GET /api/dashboard` trả số dư hiện tại, tổng Thu/Chi và các giao dịch gần đây.
-
-Kiểm tra HTTP thực với API đang chạy: dùng Node 24 chạy `tests/auth-bal01-smoke.mjs` từ thư mục repo.
-
-## API học buổi 5
-
-Tất cả endpoint bên dưới yêu cầu `Authorization: Bearer <accessToken>` và chỉ truy cập sổ của chính người đăng nhập.
-
-- `GET /api/books/me/categories`: danh mục còn hoạt động, có thể lọc `?kind=Expense` hoặc `?kind=Income`.
-- `POST /api/books/me/categories`: tạo danh mục với `operationId`, `kind` và `name`. Tạo mới trả 201, gửi lại y nguyên trả 200, cùng mã nhưng dữ liệu khác trả 409.
-- `GET /api/books/me/transactions` trả trang gồm `items`, `page`, `pageSize`, `hasMore`. Mặc định 20 dòng mỗi trang.
-- `POST /api/books/me/transactions`: ghi khoản Chi với `operationId`, `categoryId` của danh mục Chi trong sổ, `amountVnd`, `occurredOn` (YYYY-MM-DD) và `note` tùy chọn. Chỉ ghi một lần cho mỗi `operationId`.
-- `GET /api/dashboard`: `currentBalanceVnd = openingAmountVnd + Thu - Chi` tính từ `trackingStartOn`.
-
-Ví dụ JSON ghi Chi:
-
-```json
-{
-  "operationId": "ea826185-4a5d-4e21-8dbf-dd7c0f9ff24e",
-  "categoryId": "2719775f-c742-414c-925d-ea6920099ff4",
-  "amountVnd": 45000,
-  "occurredOn": "2026-12-14",
-  "note": "Bữa trưa"
-}
-```
-
-Kiểm tra HTTP của buổi 5 bằng `tests/cat-tx01-smoke.mjs` khi API đang chạy.
-
-## Giao dịch buổi 6 đến 8
-
-- `POST /api/books/me/transactions/income` ghi Thu với danh mục Thu. Lịch sử hỗ trợ `from`, `to`, `kind`, `categoryId`, `page` và `pageSize`.
-- `PUT /api/books/me/transactions/{id}` nhận `version`, `categoryId`, `amountVnd`, `occurredOn` và `note` tùy chọn. Loại Thu/Chi giữ nguyên. Thành công trả 200 cùng phiên bản mới.
-- `DELETE /api/books/me/transactions/{id}?version=2` xóa mềm dòng đang ở phiên bản 2 và trả 204. Dùng phiên bản đã đọc của giao dịch.
-- Dòng đã xóa hoặc ngoài sổ trả 404. Khi gặp `409 version_conflict`, tải lại để xem thay đổi trước khi thử lại.
-
-Xem [hướng dẫn buổi 8](docs/Buoi_08_Nep_Sua_va_Xoa_mem_giao_dich.md) để chạy `tests/tx08-smoke.mjs` với SQLite riêng.
+`Jwt:Key` thiếu: chạy script khởi tạo local hoặc cấp `Jwt__Key` an toàn. Mobile không kết nối: kiểm tra API đang chạy, địa chỉ emulator/điện thoại và mạng. AI báo chưa cấu hình: kiểm tra biến môi trường trên **tiến trình backend**, quyền model và thanh toán API; không gửi key trong issue. Xem [REBUILD_STATUS](docs/REBUILD_STATUS.md) về dữ liệu cũ, quyền sổ gia đình, triển khai và những phần chưa hoàn tất.

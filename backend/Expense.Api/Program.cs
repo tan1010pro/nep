@@ -6,6 +6,8 @@ using Expense.Application.Books;
 using Expense.Application.Categories;
 using Expense.Application.Family;
 using Expense.Application.Transactions;
+using Expense.Application.Dashboard;
+using Expense.Application.QuickDraft;
 using Expense.Infrastructure.Auth;
 using Expense.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -30,6 +32,10 @@ builder.Services.AddScoped<IOpeningBalanceRepository, OpeningBalanceRepository>(
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IExpenseTransactionRepository, ExpenseTransactionRepository>();
 builder.Services.AddScoped<IFamilyRepository, FamilyRepository>();
+builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<IQuickDraftAi, OpenAiQuickDraft>();
+builder.Services.AddScoped<QuickDraftService>();
 builder.Services.AddSingleton<IPasswordService, PasswordService>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<AuthService>();
@@ -73,9 +79,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             if (!Guid.TryParse(context.Principal?.FindFirstValue("sid"), out var sid) ||
                 !Guid.TryParse(context.Principal?.FindFirstValue("sub"), out var uid))
             { context.Fail("Invalid session."); return; }
-            var db = context.HttpContext.RequestServices.GetRequiredService<ExpenseDbContext>();
-            var session = await db.Sessions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == sid, context.HttpContext.RequestAborted);
-            if (session is null || session.UserId != uid || session.RevokedAt is not null || session.ExpiresAt <= DateTimeOffset.UtcNow)
+            var auth = context.HttpContext.RequestServices.GetRequiredService<AuthService>();
+            if (!await auth.IsSessionValidAsync(sid, uid, context.HttpContext.RequestAborted))
                 context.Fail("Session revoked or expired.");
         }
     };
